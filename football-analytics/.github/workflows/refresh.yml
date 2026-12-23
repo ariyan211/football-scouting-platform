@@ -1,0 +1,38 @@
+# Refreshes the data every day and commits the new web/public/players.json.
+# Vercel redeploys automatically when that file changes.
+name: Refresh data
+
+on:
+  schedule:
+    - cron: "0 6 * * *"      # every day at 06:00 UTC
+  workflow_dispatch: {}       # lets you start it by hand from the Actions tab
+
+permissions:
+  contents: write             # needed so the job can commit the new data file
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Python packages
+        run: pip install -r requirements.txt
+
+      - name: Download data and rebuild the tables
+        run: python run_all.py
+
+      - name: Percentiles, similar players, valuation model
+        run: python analyze.py
+
+      - name: Commit the updated data file
+        run: |
+          git config user.name "data-refresh-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/public/players.json
+          git diff --cached --quiet || (git commit -m "Refresh player data" && git push)
